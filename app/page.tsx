@@ -1,65 +1,110 @@
-import Image from "next/image";
+"use client"
+
+import { TextareaButton } from "@/components/textarea-button";
+import { Button } from "@/components/ui/button";
+import { FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import React, { useEffect, useState, useTransition } from "react";
 
 export default function Home() {
+
+  const [data, setData] = useState<string>("");
+  const [name, setName] = useState<string>("");
+  const [isPending, startTransition] = useTransition();
+
+  async function getGreeting() {
+    const res = await fetch("/api/graphql", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        query: `
+          query {
+            greetings
+          }
+        `,
+      }),
+    })
+
+    const json = await res.json();
+    console.log('JSON', json);
+    setData(json.data.greetings)
+  }
+
+  async function createAuthor(name: string) {
+    const res = await fetch('api/graphql', {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        query: `
+        mutation {
+          createAuthor(name: "${name}") {
+            id
+            name
+          }
+        }
+      `
+      })
+    });
+
+    const json = await res.json();
+    console.log("Successfully created author:", json.data)
+    return json.data;
+    
+  }
+
+  async function getAuthors() {
+    const res = await fetch("/api/graphql", {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        query: `
+          query {
+            authors
+          }
+        `
+      })
+    });
+
+    const json = await res.json()
+    return json.data.authors;
+  }
+
+  const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
+
+    e.preventDefault();
+
+    startTransition(async () => {
+      try {
+        await createAuthor(name);
+      } catch (error) {
+        console.log(error)
+      }
+    });
+  }
+
+  // useEffect(() => {
+  //   getGreeting();
+  // }, []);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="flex flex-col items-center justify-center min-h-screen w-full gap-6">
+      <div className="flex flex-col items-start justify-center w-11/12 md:w-1/3 px-4">
+        {/* <TextareaButton /> */}
+        {/* {data && <p className="font-medium text-sm dark:text-white text-black">{data}</p>} */}
+
+        {/* create author */}
+        <form onSubmit={handleSubmit} className="w-full flex flex-col items-start justify-center gap-2">
+          <FieldLabel htmlFor="name">Name</FieldLabel>
+          <Input onChange={e => setName(e.target.value)} name="name" id="name" placeholder="Enter author name eg. John Doe" />
+          <Button disabled={isPending} type="submit" className="w-full">{isPending ? "Creating..." : "Create author"}</Button>
+        </form>
+      </div>
     </div>
   );
 }
